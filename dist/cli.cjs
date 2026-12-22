@@ -30169,7 +30169,7 @@ function remarkFrontmatter(options) {
 var import_yaml = __toESM(require_dist2(), 1);
 var ALERT_MAP = {
   NOTE: "info",
-  TIP: "tip",
+  TIP: "success",
   IMPORTANT: "note",
   WARNING: "warning",
   CAUTION: "error"
@@ -30613,6 +30613,12 @@ function convertBlockImage(node2, ctx) {
     }
     return buildMediaSingleExternal(url, alt || void 0);
   }
+  if (url.startsWith("confluence-media:")) {
+    const fileId = url.slice("confluence-media:".length).trim();
+    if (fileId && ctx.options.pageId) {
+      return buildMediaSingleFile({ fileId, pageId: ctx.options.pageId, alt: alt || void 0 }, alt || void 0);
+    }
+  }
   const normalizedPath = url.replace(/^\.\//, "");
   const contentHash = sha256(`image:${normalizedPath}`);
   const id = deterministicId("img", `${ctx.sourceSeed}:${normalizedPath}`);
@@ -30886,7 +30892,7 @@ function convertCodeBlock(node2, ctx) {
           makeParagraph([
             {
               type: "text",
-              text: "Mermaid diagram source (attach rendered SVG/PNG via markforge-sync for inline image display)."
+              text: "Mermaid diagram source (synced as native code block with zero external egress)."
             }
           ])
         ]
@@ -31148,6 +31154,69 @@ function scanDocsDirectory(docsDir, options = {}) {
 }
 
 // packages/cli/src/index.ts
+var RETRYABLE_STATUSES = /* @__PURE__ */ new Set([429, 502, 503, 504]);
+function sortTopologically(pages) {
+  const byPath = new Map(pages.map((p) => [p.path, p]));
+  const visited = /* @__PURE__ */ new Set();
+  const visiting = /* @__PURE__ */ new Set();
+  const ordered = [];
+  const visit2 = (page) => {
+    if (visited.has(page.path)) return;
+    if (visiting.has(page.path)) {
+      throw new Error(`Circular parentPath reference detected involving "${page.path}"`);
+    }
+    visiting.add(page.path);
+    if (page.parentPath && byPath.has(page.parentPath)) {
+      visit2(byPath.get(page.parentPath));
+    }
+    visiting.delete(page.path);
+    visited.add(page.path);
+    ordered.push(page);
+  };
+  for (const p of pages) {
+    visit2(p);
+  }
+  return ordered;
+}
+function chunkPages(pages, maxPages, maxBytes) {
+  const batches = [];
+  let current = [];
+  let currentBytes = 0;
+  for (const page of pages) {
+    const pageBytes = Buffer.byteLength(JSON.stringify(page), "utf8");
+    const wouldExceedCount = current.length >= maxPages;
+    const wouldExceedSize = current.length > 0 && currentBytes + pageBytes > maxBytes;
+    if (wouldExceedCount || wouldExceedSize) {
+      batches.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(page);
+    currentBytes += pageBytes;
+  }
+  if (current.length > 0) {
+    batches.push(current);
+  }
+  return batches;
+}
+async function postBatchWithRetry(url, token, body, retryDelaysMs) {
+  let attempt = 0;
+  while (true) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body
+    });
+    if (!RETRYABLE_STATUSES.has(res.status) || attempt >= retryDelaysMs.length) {
+      return res;
+    }
+    await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
+    attempt++;
+  }
+}
 async function syncDocsToConfluence(opts) {
   const docs = scanDocsDirectory(opts.docsDir, { renderMermaid: opts.renderMermaid });
   const invalid = docs.filter((d) => d.validationErrors.length > 0);
@@ -31156,12 +31225,8 @@ async function syncDocsToConfluence(opts) {
       `Local ADF validation failed for ${invalid.map((d) => d.path).join(", ")}`
     );
   }
-  const payload = {
-    spaceKey: opts.spaceKey,
-    dryRun: opts.dryRun ?? false,
-    commitSha: opts.commitSha,
-    repo: opts.repo,
-    pages: docs.map((d) => ({
+  const orderedPages = sortTopologically(
+    docs.map((d) => ({
       path: d.path,
       parentPath: d.parentPath,
       title: d.title,
@@ -31170,37 +31235,65 @@ async function syncDocsToConfluence(opts) {
       markdown: d.markdown,
       assets: d.assets
     }))
+  );
+  const maxPages = Math.max(1, opts.maxPagesPerBatch ?? 5);
+  const maxBytes = Math.max(1024, opts.maxBatchBytes ?? 25e5);
+  const retryDelaysMs = opts.retryDelaysMs ?? [1500, 3e3];
+  const batches = orderedPages.length > 0 ? chunkPages(orderedPages, maxPages, maxBytes) : [[]];
+  let aggregateStatus = 200;
+  let sawSummary = false;
+  const summary = { created: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0 };
+  const results = [];
+  let lastError;
+  for (const batch of batches) {
+    const payload = {
+      spaceKey: opts.spaceKey,
+      dryRun: opts.dryRun ?? false,
+      commitSha: opts.commitSha,
+      repo: opts.repo,
+      pages: batch
+    };
+    const res = await postBatchWithRetry(opts.url, opts.token, JSON.stringify(payload), retryDelaysMs);
+    const rawText = await res.text();
+    if (res.status >= 400) {
+      aggregateStatus = res.status;
+      try {
+        const errBody = JSON.parse(rawText);
+        lastError = errBody.error ?? errBody.message ?? rawText;
+      } catch {
+        lastError = rawText;
+      }
+      break;
+    }
+    if (res.status === 207 && aggregateStatus === 200) {
+      aggregateStatus = 207;
+    }
+    if (rawText.trim()) {
+      try {
+        const body = JSON.parse(rawText);
+        if (body.summary) {
+          sawSummary = true;
+          summary.created += body.summary.created;
+          summary.updated += body.summary.updated;
+          summary.unchanged += body.summary.unchanged;
+          summary.skipped += body.summary.skipped;
+          summary.failed += body.summary.failed;
+        }
+        if (Array.isArray(body.results)) {
+          results.push(...body.results);
+        }
+      } catch {
+      }
+    }
+  }
+  return {
+    status: aggregateStatus,
+    spaceKey: opts.spaceKey,
+    batches: batches.length,
+    summary: sawSummary ? summary : void 0,
+    results,
+    error: lastError
   };
-  const res = await fetch(opts.url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${opts.token}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload)
-  });
-  const rawText = await res.text();
-  if (!rawText.trim()) {
-    return {
-      status: res.status,
-      spaceKey: opts.spaceKey,
-      results: [],
-      summary: void 0
-    };
-  }
-  try {
-    const body = JSON.parse(rawText);
-    return {
-      ...body,
-      status: res.status
-    };
-  } catch {
-    return {
-      status: res.status,
-      spaceKey: opts.spaceKey,
-      error: res.ok ? void 0 : rawText
-    };
-  }
 }
 
 // packages/cli/src/cli.ts

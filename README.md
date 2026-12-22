@@ -2,7 +2,9 @@
 
 Zero-egress (**Runs on Atlassian**) Git docs-as-code CLI & GitHub Action for **MarkForge for Confluence Cloud**.
 
-Compiles **CommonMark, GFM tables, task lists, GitHub Alerts, Mermaid diagrams, local images, and YAML frontmatter** into **schema-validated native Confluence ADF** (`@atlaskit/adf-schema`) — searchable, inline-commentable, Rovo AI-indexable, and PDF-exportable with **zero iframe macros**.
+Compiles **CommonMark, GFM tables, task lists, GitHub Alerts, local images, YAML frontmatter, and Mermaid code blocks** into **schema-validated native Confluence ADF** (`@atlaskit/adf-schema`) — searchable, inline-commentable, Rovo AI-indexable, and PDF-exportable with **zero iframe macros**.
+
+> **Mermaid note:** To keep zero external egress on Atlassian Forge, fenced ```` ```mermaid ```` blocks are synced as native syntax-highlighted Confluence code blocks (searchable and copyable). For diagram images, commit pre-rendered PNG/SVG files and reference them with standard Markdown image syntax (`![Diagram](./diagram.png)`).
 
 ## Quickstart (GitHub Actions)
 
@@ -12,7 +14,7 @@ Compiles **CommonMark, GFM tables, task lists, GitHub Alerts, Mermaid diagrams, 
 4. Add both as GitHub repository secrets:
    - `MARKFORGE_WEBHOOK_URL`
    - `MARKFORGE_SYNC_TOKEN`
-5. Add `.github/workflows/markforge-sync.yml`:
+5. Add `.github/workflows/markforge-sync.yml` (syncs on merges to `main`, validates only on PRs so draft PRs never overwrite Confluence):
 
 ```yaml
 name: Sync Docs to Confluence (MarkForge)
@@ -20,8 +22,6 @@ name: Sync Docs to Confluence (MarkForge)
 on:
   push:
     branches: [main]
-    paths: ["docs/**"]
-  pull_request:
     paths: ["docs/**"]
 
 jobs:
@@ -35,6 +35,28 @@ jobs:
           space-key: ENG
           webtrigger-url: ${{ secrets.MARKFORGE_WEBHOOK_URL }}
           token: ${{ secrets.MARKFORGE_SYNC_TOKEN }}
+```
+
+### Optional: Validate Docs on Pull Requests (No Confluence Writes)
+
+```yaml
+name: Validate Docs (MarkForge)
+
+on:
+  pull_request:
+    paths: ["docs/**"]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          curl -sSLo /tmp/markforge-cli.cjs https://raw.githubusercontent.com/DeveloperGuo/markforge-sync/v1/dist/cli.cjs
+          node /tmp/markforge-cli.cjs validate docs/
 ```
 
 ## Local Validation
