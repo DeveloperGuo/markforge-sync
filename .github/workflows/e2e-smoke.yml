@@ -1,0 +1,59 @@
+name: MarkForge E2E Smoke Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate and report diff without writing to Confluence"
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare smoke-test Markdown bundle
+        run: |
+          mkdir -p /tmp/markforge-smoke-docs
+          cp docs/assets/icon-144.png /tmp/markforge-smoke-docs/icon-144.png
+          python3 -c '
+          content = "\n".join([
+              "---",
+              "title: \"MarkForge GitHub Actions Smoke Test\"",
+              "---",
+              "",
+              "# MarkForge GitHub Actions Smoke Test",
+              "",
+              "Published by `uses: DeveloperGuo/markforge-sync@v1` running on GitHub Actions `ubuntu-latest`.",
+              "",
+              "![MarkForge Logo](./icon-144.png)",
+              "",
+              "> [!NOTE]",
+              "> Verified end-to-end against Atlassian Forge Static Web Trigger with zero external egress.",
+              "",
+              "| Check | Status |",
+              "| --- | --- |",
+              "| GitHub Action (`@v1`) | Passed |",
+              "| Local PNG Upload | Bundled from runner |",
+              "",
+          ])
+          open("/tmp/markforge-smoke-docs/smoke-test.md", "w", encoding="utf-8").write(content)
+          '
+
+      - name: Validate smoke-test bundle against ADF schema
+        run: node dist/cli.cjs validate /tmp/markforge-smoke-docs
+
+      - name: Run published DeveloperGuo/markforge-sync@v1 action
+        uses: DeveloperGuo/markforge-sync@v1
+        with:
+          docs-dir: /tmp/markforge-smoke-docs
+          space-key: MFS
+          webtrigger-url: ${{ secrets.MARKFORGE_WEBHOOK_URL }}
+          token: ${{ secrets.MARKFORGE_SYNC_TOKEN }}
+          dry-run: ${{ inputs.dry_run }}
