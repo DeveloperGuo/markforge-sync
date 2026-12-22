@@ -2,6 +2,8 @@
 
 Zero-egress (**Runs on Atlassian**) Git docs-as-code CLI & GitHub Action for **MarkForge for Confluence Cloud**.
 
+![MarkForge: Git Markdown to Native Confluence ADF](./docs/assets/markforge-hero.png)
+
 Compiles **CommonMark, GFM tables, task lists, GitHub Alerts, local images, YAML frontmatter, and Mermaid code blocks** into **schema-validated native Confluence ADF** (`@atlaskit/adf-schema`) — searchable, inline-commentable, Rovo AI-indexable, and PDF-exportable with **zero iframe macros**.
 
 > **Mermaid note:** To keep zero external egress on Atlassian Forge, fenced ```` ```mermaid ```` blocks are synced as native syntax-highlighted Confluence code blocks (searchable and copyable). For diagram images, commit pre-rendered PNG/SVG files and reference them with standard Markdown image syntax (`![Diagram](./diagram.png)`).
