@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MarkForge — Zero-Egress Native-ADF Markdown Sync for Confluence Cloud</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #10b981; --border: #334155; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 48px; }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 14px; }
+    nav a:hover { color: var(--text); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(16,185,129,0.15); color: var(--accent); font-size: 13px; font-weight: 600; border: 1px solid rgba(16,185,129,0.3); }
+    h1 { font-size: 40px; line-height: 1.15; margin: 16px 0; }
+    .lead { font-size: 19px; color: var(--muted); max-width: 720px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 36px 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    pre { background: #020617; border: 1px solid var(--border); border-radius: 10px; padding: 18px; overflow-x: auto; font-size: 13px; color: #e2e8f0; }
+    footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    footer a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <strong style="font-size:18px;letter-spacing:-0.02em;">MarkForge</strong>
+      <nav>
+        <a href="./index.html">Docs</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms (EULA)</a>
+        <a href="https://github.com/DeveloperGuo/markforge-sync">GitHub</a>
+      </nav>
+    </header>
+
+    <span class="badge">Runs on Atlassian &middot; Zero Outbound Egress</span>
+    <h1>Git Docs-as-Code to Native Confluence ADF</h1>
+    <p class="lead">
+      Push Markdown, GFM tables, task lists, GitHub Alerts, and Mermaid diagrams straight into
+      schema-validated <strong>native Confluence ADF</strong> — searchable, inline-commentable,
+      Rovo AI-indexable, and PDF-exportable with zero iframe macros and zero personal API tokens.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>True Native ADF</h3>
+        <p>Every document is validated against Atlassian's official <code>@atlaskit/adf-schema</code> JSON Schema before writing to Confluence REST API v2.</p>
+      </div>
+      <div class="card">
+        <h3>Zero Outbound Egress</h3>
+        <p>Runs 100% on Atlassian Forge using inbound static-response webtriggers (<code>response.type: static</code>) and encrypted per-space tokens in Forge KVS.</p>
+      </div>
+      <div class="card">
+        <h3>Idempotent &amp; Bi-Directional</h3>
+        <p>Skips unchanged pages to keep version history clean, auto-resolves relative <code>.md</code> links, and includes an in-page Import/Export Markdown modal.</p>
+      </div>
+    </div>
+
+    <h2>Quickstart</h2>
+    <p>In Confluence, go to <strong>Space Settings &rarr; Integrations &rarr; MarkForge Docs Sync</strong>, copy the static webtrigger URL, generate a per-space <code>mkf_</code> token, and add this GitHub Action:</p>
+<pre>name: Sync Docs to Confluence (MarkForge)
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**"]
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeveloperGuo/markforge-sync@v1
+        with:
+          docs-dir: docs
+          space-key: ENG
+          webtrigger-url: ${{ secrets.MARKFORGE_WEBHOOK_URL }}
+          token: ${{ secrets.MARKFORGE_SYNC_TOKEN }}</pre>
+
+    <h2>Support</h2>
+    <p>Need help or reporting a security issue? Email <a href="mailto:developerguo@gmail.com" style="color:var(--accent)">developerguo@gmail.com</a> or open an issue at <a href="https://github.com/DeveloperGuo/markforge-sync/issues" style="color:var(--accent)">github.com/DeveloperGuo/markforge-sync/issues</a>. Standard support response SLA: <strong>2 business days</strong>.</p>
+
+    <footer>
+      <span>&copy; 2026 MarkForge. Built natively on Atlassian Forge.</span>
+      <span><a href="./privacy.html">Privacy Policy</a> &middot; <a href="./terms.html">Terms / EULA</a></span>
+    </footer>
+  </div>
+</body>
+</html>

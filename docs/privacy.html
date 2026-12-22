@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — MarkForge for Confluence Cloud</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; line-height: 1.65; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 48px 24px; background: #ffffff; min-height: 100vh; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 32px; font-size: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+    a { color: #047857; }
+    .meta { color: #475569; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Privacy Policy — MarkForge for Confluence Cloud</h1>
+    <p class="meta">Effective date: December 22, 2026 &middot; Publisher: MarkForge (David Guo) &middot; Contact: <a href="mailto:developerguo@gmail.com">developerguo@gmail.com</a></p>
+
+    <h2>1. Architecture &amp; Zero External Data Egress</h2>
+    <p>MarkForge is built natively on Atlassian Forge and meets Atlassian's <strong>Runs on Atlassian</strong> requirements. MarkForge declares <strong>zero external egress domains</strong> (<code>permissions.external</code> is omitted from the app manifest) and uses only inbound static-response webtriggers (<code>response.type: static</code>). Customer Confluence content and sync payloads never leave Atlassian Cloud infrastructure.</p>
+
+    <h2>2. Data We Process &amp; Store</h2>
+    <ul>
+      <li><strong>No External Storage or PII:</strong> MarkForge does not transmit, collect, or store any personal data (PII), Confluence page content, or attachments on publisher-controlled or third-party servers.</li>
+      <li><strong>In-Atlassian Forge Storage (KVS):</strong> Within your Atlassian Cloud site's isolated Forge storage, MarkForge stores only:
+        <ul>
+          <li>Encrypted per-space sync bearer tokens (<code>mkf_...</code>) created by a space administrator.</li>
+          <li>SHA-256 content hashes and doc-path-to-page-ID mappings for idempotent sync and relative link resolution.</li>
+          <li>Recent sync run summaries (timestamp, space key, optional Git commit SHA, and page count totals — never page contents).</li>
+        </ul>
+      </li>
+      <li><strong>Third-Party Sub-processors:</strong> None other than Atlassian Pty Ltd (hosting Forge compute and storage).</li>
+    </ul>
+
+    <h2>3. Data Retention &amp; Deletion</h2>
+    <p>All app state resides strictly inside your Atlassian Cloud site's Forge storage. Space administrators may rotate sync tokens at any time inside Space Settings. When MarkForge is uninstalled from your Confluence site, Atlassian manages lifecycle cleanup of associated Forge storage. To request manual assistance or raise a privacy inquiry (GDPR/CCPA), contact <a href="mailto:developerguo@gmail.com">developerguo@gmail.com</a>.</p>
+
+    <h2>4. Security</h2>
+    <p>All inbound CI/CD sync requests require a cryptographically generated 256-bit per-space bearer token verified in constant time (<code>crypto.timingSafeEqual</code>). All content written to Confluence is validated locally against Atlassian's official <code>@atlaskit/adf-schema</code> JSON Schema prior to updating pages.</p>
+
+    <h2>5. Changes to This Policy</h2>
+    <p>Material changes to this policy will be published on this page with an updated effective date.</p>
+
+    <p style="margin-top:40px;"><a href="./index.html">&larr; Back to MarkForge Docs</a> &middot; <a href="./terms.html">Terms / EULA</a></p>
+  </div>
+</body>
+</html>

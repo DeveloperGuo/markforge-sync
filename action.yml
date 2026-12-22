@@ -1,0 +1,42 @@
+name: "MarkForge Docs Sync"
+description: "Validate Markdown against Confluence ADF schema and push docs to a Zero-Egress Atlassian Forge Static Web Trigger."
+branding:
+  icon: "book-open"
+  color: "green"
+inputs:
+  docs-dir:
+    description: "Directory containing Markdown docs"
+    required: true
+    default: "docs"
+  space-key:
+    description: "Target Confluence Space key"
+    required: true
+  webtrigger-url:
+    description: "MarkForge Forge Static Web Trigger URL"
+    required: true
+  token:
+    description: "MarkForge per-space sync Bearer token"
+    required: true
+  dry-run:
+    description: "Validate and report diff without writing to Confluence"
+    required: false
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - name: Validate & Sync Docs via MarkForge CLI
+      shell: bash
+      env:
+        MARKFORGE_WEBHOOK_URL: ${{ inputs.webtrigger-url }}
+        MARKFORGE_SYNC_TOKEN: ${{ inputs.token }}
+        MARKFORGE_SPACE_KEY: ${{ inputs.space-key }}
+      run: |
+        DRY_FLAG=""
+        if [ "${{ inputs.dry-run }}" = "true" ]; then
+          DRY_FLAG="--dry-run"
+        fi
+        node "${{ github.action_path }}/dist/cli.cjs" sync "${{ inputs.docs-dir }}" $DRY_FLAG
